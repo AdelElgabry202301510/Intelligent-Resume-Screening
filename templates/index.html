@@ -1,0 +1,71 @@
+{% extends "layout.html" %}
+{% block content %}
+  <div class="row">
+    <div class="col-lg-8 mx-auto">
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <h1 class="card-title">
+            <i class="fas fa-brain"></i> Intelligent Resume Screening
+          </h1>
+          <p class="card-text">Upload resumes and rank candidates by semantic match to your hiring brief.</p>
+          <form method="post" enctype="multipart/form-data">
+            <div class="mb-3">
+              <label for="job_title" class="form-label">
+                <i class="fas fa-briefcase"></i> Job Title
+              </label>
+              <input type="text" class="form-control" id="job_title" name="job_title" placeholder="Machine Learning Engineer" required>
+            </div>
+            <div class="mb-3">
+              <label for="job_skills" class="form-label">
+                <i class="fas fa-tools"></i> Required Skills
+              </label>
+              <input type="text" class="form-control" id="job_skills" name="job_skills" placeholder="Python, NLP, PyTorch, Transformers" required>
+            </div>
+            <div class="mb-3">
+              <label for="job_description" class="form-label">
+                <i class="fas fa-file-alt"></i> Optional Description
+              </label>
+              <textarea class="form-control" id="job_description" name="job_description" rows="4" placeholder="Describe the role and ideal candidate."></textarea>
+            </div>
+            <div class="mb-3">
+              <label for="resumes" class="form-label">
+                <i class="fas fa-upload"></i> Upload Resumes (PDF, TXT, DOCX)
+              </label>
+              <input class="form-control" type="file" id="resumes" name="resumes" multiple accept=".pdf,.txt,.docx" required>
+              <small class="form-text text-muted">You can select multiple files at once</small>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">
+              <i class="fas fa-play"></i> Run Screening
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    .card-body h1 {
+      background: linear-gradient(135deg, #8951FF, #0E43FB);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 1rem;
+    }
+
+    input[type="file"]::file-selector-button {
+      background: linear-gradient(135deg, #21C3FC, #8951FF);
+      color: white;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.3s ease;
+    }
+
+    input[type="file"]::file-selector-button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(33, 195, 252, 0.4);
+    }
+  </style>
+{% endblock %}

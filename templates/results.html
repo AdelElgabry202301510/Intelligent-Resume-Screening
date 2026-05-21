@@ -1,0 +1,169 @@
+{% extends "layout.html" %}
+{% block content %}
+  <div class="row">
+    <div class="col-12 mb-3">
+      <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left"></i> Back to search
+      </a>
+    </div>
+  </div>
+
+  <!-- Job Details Card -->
+  <div class="row mb-4">
+    <div class="col-lg-10 mx-auto">
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <h2>
+            <i class="fas fa-briefcase"></i> Screening Results
+          </h2>
+          <p class="mb-0">
+            <strong>Job title:</strong> {{ job_title or 'N/A' }}
+          </p>
+          <p class="mb-0">
+            <strong>Required skills:</strong> {{ job_skills or 'N/A' }}
+          </p>
+          {% if job_description %}
+            <p class="mb-0">
+              <strong>Description:</strong> {{ job_description }}
+            </p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Olympic Podium Section -->
+  {% if results|length > 0 %}
+    <div class="row mb-5">
+      <div class="col-lg-12">
+        <h3 style="text-align: center; margin-bottom: 2rem; color: var(--primary);">
+          <i class="fas fa-medal"></i> Top Candidates
+        </h3>
+        <div class="podium-container">
+          <!-- Second Place (Silver) -->
+          <div class="podium-item podium-empty {% if results|length >= 2 %}hidden{% endif %}" id="podium-2-empty">
+            <div class="podium-empty-slot second">🥈</div>
+          </div>
+          <div class="podium-item {% if results|length >= 2 %}{% else %}podium-empty{% endif %}" id="podium-2">
+            {% if results|length >= 2 %}
+              <div class="podium-rank second">
+                <span>2nd</span>
+              </div>
+              <div class="podium-details">
+                <div class="podium-candidate">{{ results[1].candidate }}</div>
+                <div class="podium-match">{{ results[1].category }}</div>
+                <div class="podium-score">{{ results[1].match|round(1) }}%</div>
+              </div>
+            {% else %}
+              <div class="podium-empty-slot second">🥈</div>
+            {% endif %}
+          </div>
+
+          <!-- First Place (Gold) -->
+          <div class="podium-item podium-empty {% if results|length >= 1 %}hidden{% endif %}" id="podium-1-empty">
+            <div class="podium-empty-slot first">🥇</div>
+          </div>
+          <div class="podium-item {% if results|length >= 1 %}{% else %}podium-empty{% endif %}" id="podium-1">
+            {% if results|length >= 1 %}
+              <div class="podium-rank first">
+                <span>1st</span>
+              </div>
+              <div class="podium-details">
+                <div class="podium-candidate">{{ results[0].candidate }}</div>
+                <div class="podium-match">{{ results[0].category }}</div>
+                <div class="podium-score">{{ results[0].match|round(1) }}%</div>
+              </div>
+            {% else %}
+              <div class="podium-empty-slot first">🥇</div>
+            {% endif %}
+          </div>
+
+          <!-- Third Place (Bronze) -->
+          <div class="podium-item podium-empty {% if results|length >= 3 %}hidden{% endif %}" id="podium-3-empty">
+            <div class="podium-empty-slot third">🥉</div>
+          </div>
+          <div class="podium-item {% if results|length >= 3 %}{% else %}podium-empty{% endif %}" id="podium-3">
+            {% if results|length >= 3 %}
+              <div class="podium-rank third">
+                <span>3rd</span>
+              </div>
+              <div class="podium-details">
+                <div class="podium-candidate">{{ results[2].candidate }}</div>
+                <div class="podium-match">{{ results[2].category }}</div>
+                <div class="podium-score">{{ results[2].match|round(1) }}%</div>
+              </div>
+            {% else %}
+              <div class="podium-empty-slot third">🥉</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Results Table -->
+  <div class="row">
+    <div class="col-lg-12">
+      <h3 style="margin-bottom: 1.5rem; color: var(--primary);">
+        <i class="fas fa-list"></i> Detailed Rankings
+      </h3>
+      <div class="table-responsive shadow-sm">
+        <table class="table table-striped align-middle">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">
+                <i class="fas fa-ranking-star"></i> Rank
+              </th>
+              <th scope="col">
+                <i class="fas fa-user"></i> Candidate
+              </th>
+              <th scope="col">
+                <i class="fas fa-tag"></i> Category
+              </th>
+              <th scope="col">
+                <i class="fas fa-chart-pie"></i> Match
+              </th>
+              <th scope="col">
+                <i class="fas fa-shield-alt"></i> Confidence
+              </th>
+              <th scope="col">
+                <i class="fas fa-quote-left"></i> Resume Snippet
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for result in results[:top_k] %}
+              <tr>
+                <td>
+                  <span style="background: linear-gradient(135deg, #8951FF, #0E43FB); color: white; padding: 0.25rem 0.75rem; border-radius: 20px; font-weight: bold;">
+                    {{ loop.index }}
+                  </span>
+                </td>
+                <td>
+                  <strong>{{ result.candidate }}</strong>
+                </td>
+                <td>{{ result.category }}</td>
+                <td>
+                  <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <div style="background: linear-gradient(90deg, #21C3FC 0%, #8951FF 100%); height: 8px; border-radius: 4px; width: 100px; position: relative; overflow: hidden; --match-width: {{ result.match|round(1) }}%;">
+                      <div style="background: linear-gradient(90deg, #8951FF, #0E43FB); height: 100%; border-radius: 4px; width: var(--match-width); transition: width 0.3s ease;"></div>
+                    </div>
+                    <span style="min-width: 45px; font-weight: 600; color: var(--primary);">{{ result.match|round(1) }}%</span>
+                  </div>
+                </td>
+                <td>{{ result.confidence }}</td>
+                <td class="text-wrap">{{ result.snippet }}...</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    .hidden {
+      display: none;
+    }
+  </style>
+{% endblock %}
