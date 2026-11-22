@@ -1,8 +1,10 @@
+import os
 import torch
+from pathlib import Path
+from typing import Optional
 
 
 def resolve_model_source(model_path: str):
-    from pathlib import Path
     path = Path(model_path)
     if path.is_file():
         return path
@@ -21,7 +23,51 @@ def resolve_model_source(model_path: str):
     return path
 
 
-def load_roberta_classifier(model_path: str):
+def local_model_available(model_path: Optional[str]) -> bool:
+    if not model_path:
+        return False
+    model_source = resolve_model_source(model_path)
+    if model_source.is_file():
+        return True
+    if model_source.is_dir():
+        tokenizer_files = [
+            "tokenizer.json",
+            "tokenizer_config.json",
+            "vocab.txt",
+            "merges.txt",
+            "spiece.model",
+            "tokenizer.model",
+        ]
+        if any((model_source / fname).exists() for fname in tokenizer_files):
+            return True
+        if (model_source / "config.json").exists():
+            return True
+        if any(model_source.glob("*.bin")) or any(model_source.glob("*.safetensors")):
+            return True
+    return False
+
+
+def load_roberta_classifier(
+    model_path: Optional[str],
+    hf_model_id: Optional[str] = None,
+    hf_api_token: Optional[str] = None,
+):
+    if hf_model_id:
+        try:
+            from huggingface_hub import InferenceClient
+        except Exception as exc:
+            if local_model_available(model_path):
+                hf_model_id = None
+            else:
+                raise RuntimeError(
+                    "Failed to import huggingface_hub for remote classifier inference. "
+                    "Install huggingface_hub>=0.17.0 to call hosted models online."
+                ) from exc
+        else:
+            hf_api_token = hf_api_token or os.environ.get("HF_HUB_TOKEN")
+            client = InferenceClient(model=hf_model_id, provider="hf-inference", token=hf_api_token)
+            return {"type": "remote", "inference": client, "model_id": hf_model_id}
+
     try:
         from transformers import AutoConfig, AutoModelForSequenceClassification, AutoTokenizer
     except Exception as exc:
@@ -47,10 +93,30 @@ def load_roberta_classifier(model_path: str):
             local_files_only=True,
         )
     model.eval()
-    return tokenizer, model
+    return {"type": "local", "tokenizer": tokenizer, "model": model}
 
 
-def predict_category(text: str, tokenizer, model):
+def predict_category(text: str, classifier_backend):
+    if classifier_backend["type"] == "remote":
+        client = classifier_backend["inference"]
+        resp = client.text_classification(text, model=classifier_backend.get("model_id"))
+        if not resp or not isinstance(resp, list):
+            raise RuntimeError("Unexpected remote inference response from Hugging Face.")
+
+        top_prediction = resp[0]
+        # support both object-like and dict-like responses
+        if hasattr(top_prediction, "label"):
+            label = getattr(top_prediction, "label")
+            score = getattr(top_prediction, "score", 0.0)
+        else:
+            label = top_prediction.get("label", "unknown")
+            score = top_prediction.get("score", 0.0)
+
+        best_score = float(score) * 100.0
+        return label, best_score
+
+    tokenizer = classifier_backend["tokenizer"]
+    model = classifier_backend["model"]
     inputs = tokenizer(
         text,
         truncation=True,

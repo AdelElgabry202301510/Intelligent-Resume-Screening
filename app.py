@@ -10,7 +10,11 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
 MODEL_DIR = os.path.join(BASE_DIR, "models", "roberta_model")
 if not os.path.isdir(MODEL_DIR):
-    MODEL_DIR = BASE_DIR
+    MODEL_DIR = None
+
+HF_CLASSIFIER_MODEL_ID = os.environ.get("HF_CLASSIFIER_MODEL_ID") or "Adel-Elgabry/NLP-ResumeScreening"
+HF_EMBEDDING_MODEL_ID = os.environ.get("HF_EMBEDDING_MODEL_ID") or "sentence-transformers/all-MiniLM-L6-v2"
+HF_HUB_TOKEN = os.environ.get("HF_HUB_TOKEN")
 
 ALLOWED_EXTENSIONS = {"pdf", "txt", "docx"}
 MAX_RESUMES = 20
@@ -21,17 +25,20 @@ app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 app.config["MAX_CONTENT_LENGTH"] = 32 * 1024 * 1024
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
-classifier_tokenizer = None
-classifier_model = None
+classifier_backend = None
 embedder = None
 
 
 def ensure_models_loaded():
-    global classifier_tokenizer, classifier_model, embedder
-    if classifier_tokenizer is None or classifier_model is None:
-        classifier_tokenizer, classifier_model = load_roberta_classifier(MODEL_DIR)
+    global classifier_backend, embedder
+    if classifier_backend is None:
+        classifier_backend = load_roberta_classifier(
+            MODEL_DIR,
+            hf_model_id=HF_CLASSIFIER_MODEL_ID,
+            hf_api_token=HF_HUB_TOKEN,
+        )
     if embedder is None:
-        embedder = load_text_embedder(MODEL_DIR)
+        embedder = load_text_embedder(MODEL_DIR, hf_model_id=HF_EMBEDDING_MODEL_ID, hf_api_token=HF_HUB_TOKEN)
 
 
 def cleanup_upload_folder():
@@ -119,7 +126,7 @@ def index():
 
         results = []
         for candidate, score in zip(resume_candidates, similarity_scores):
-            category, confidence = predict_category(candidate["text"], classifier_tokenizer, classifier_model)
+            category, confidence = predict_category(candidate["text"], classifier_backend)
             results.append({
                 "candidate": candidate["name"],
                 "category": format_category(category),

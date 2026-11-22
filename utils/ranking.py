@@ -1,32 +1,52 @@
 import os
+from typing import Optional
 
 import numpy as np
 import torch
 from sklearn.metrics.pairwise import cosine_similarity
 
 
-def load_text_embedder(model_path: str, sentence_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"):
+def load_text_embedder(model_path: Optional[str], hf_model_id: Optional[str] = None, hf_api_token: Optional[str] = None):
     try:
         from sentence_transformers import SentenceTransformer
     except Exception:
         return load_transformers_fallback(model_path)
 
     from pathlib import Path
-    local_model_path = Path(model_path)
+    local_model_path = Path(model_path) if model_path else None
 
-    if local_model_path.exists():
+    if local_model_path and local_model_path.exists():
         try:
-            # Try to load the local model directory first, if one exists.
+            # Load only from local model weights to avoid network downloads.
             embedder = SentenceTransformer(str(local_model_path), local_files_only=True)
             return {"type": "sentence_transformer", "model": embedder}
-        except Exception:
-            pass
+        except Exception as exc:
+            raise RuntimeError(
+                "Failed to load a local sentence-transformers embedding model. "
+                "Make sure the local model directory exists and contains the required files."
+            ) from exc
 
-    try:
-        embedder = SentenceTransformer(sentence_model_name)
-        return {"type": "sentence_transformer", "model": embedder}
-    except Exception:
-        return load_transformers_fallback(model_path)
+    if hf_model_id:
+        try:
+            from huggingface_hub import InferenceClient
+        except Exception as exc:
+            from pathlib import Path
+            local_path = Path(model_path) if model_path else None
+            if local_path and local_path.exists():
+                hf_model_id = None
+            else:
+                raise RuntimeError(
+                    "Failed to import huggingface_hub for remote embedding inference. "
+                    "Install huggingface_hub>=0.17.0 to call hosted models online."
+                ) from exc
+        else:
+            hf_api_token = hf_api_token or os.environ.get("HF_HUB_TOKEN")
+            client = InferenceClient(model=hf_model_id, provider="hf-inference", token=hf_api_token)
+            return {"type": "remote", "inference": client, "model_id": hf_model_id}
+
+    raise RuntimeError(
+        "No local embedding model found. To avoid downloading weights, set HF_EMBEDDING_MODEL_ID to a hosted model id or provide a local model path."
+    )
 
 
 def load_transformers_fallback(model_path: str):
@@ -105,6 +125,18 @@ def embed_texts(texts, embedder):
     if embedder["type"] == "sentence_transformer":
         embeddings = embedder["model"].encode(texts, convert_to_tensor=False, show_progress_bar=False, normalize_embeddings=True)
         return np.asarray(embeddings)
+
+    if embedder["type"] == "remote":
+        client = embedder["inference"]
+        resp = client.feature_extraction(texts, model=embedder.get("model_id"))
+        if resp is None:
+            raise RuntimeError("Unexpected remote embedding response from Hugging Face.")
+        embeddings = np.asarray(resp, dtype=float)
+        if embeddings.ndim == 1:
+            embeddings = embeddings.reshape(1, -1)
+        norms = np.linalg.norm(embeddings, axis=1, keepdims=True)
+        norms[norms == 0] = 1.0
+        return embeddings / norms
 
     tokenizer = embedder["tokenizer"]
     model = embedder["model"]
